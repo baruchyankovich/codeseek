@@ -1,0 +1,44 @@
+[project]
+name = "codeseek"
+version = "0.1.0"
+description = "A fast codebase Q&A AI agent with an incremental, self-maintaining code index."
+readme = "README.md"
+license = "MIT"
+authors = [
+    { name = "Baruch Yankovitz", email = "baruchyankovitz@gmail.com" }
+]
+requires-python = ">=3.13"
+keywords = ["ai", "agent", "llm", "rag", "tool-calling", "mcp", "codebase"]
+dependencies = [
+    "chromadb>=1.5.9",
+    "mcp[cli]>=2.0.0",
+    "openai>=3.1.0",
+    "python-dotenv>=1.2.2",
+    "pyyaml>=6.0.3",
+    "rich>=15.0.0",
+    "streamlit>=1.61.1",
+]
+
+[project.scripts]
+codeseek = "codeseek.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.5,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
+
+[tool.pytest.ini_options]
+# Only run CodeSeek's own offline tests. The sample_repo has an intentionally failing
+# test (a bug for the agent to find), so it must not be collected here.
+testpaths = ["tests"]
+# Put the src/ layout on the path directly, so tests don't depend on the editable
+# install (which CPython's .pth handling breaks under a non-ASCII project path).
+pythonpath = ["src"]
+filterwarnings = [
+    # The offline test embedder is intentionally minimal; chromadb warns it is "legacy".
+    "ignore:legacy embedding function config:DeprecationWarning",
+]
