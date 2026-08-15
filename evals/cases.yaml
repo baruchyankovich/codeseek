@@ -1,0 +1,41 @@
+# Behavior-based eval cases for CodeSeek, run against sample_repo/.
+#
+# We assert on BEHAVIOR, not exact output text (the agent is non-deterministic):
+#   must_contain    -- substrings that must appear in the answer (each is one assertion)
+#   expect_tool_any -- at least one of these tools must have been called
+#   judge           -- if true, an LLM-as-a-judge must score the answer >= 4/5
+#
+# A case passes only if ALL of its assertions pass; each assertion is logged separately so
+# we can see *which* capability is weak, not just an overall number.
+
+- id: locate_total
+  question: "Where is the grand total of an order calculated? Name the function and the file."
+  expect_tool_any: [semantic_search, grep_search, read_file]
+  must_contain: ["calculate_total", "pricing.py"]
+  judge: true
+
+- id: find_discount_bug
+  question: "There is a bug in the discount logic. Which function has it and what is wrong?"
+  expect_tool_any: [semantic_search, grep_search, read_file]
+  must_contain: ["apply_discount"]
+  judge: true
+
+- id: default_tax_rate
+  question: "What is the default tax (VAT) rate used when computing prices?"
+  expect_tool_any: [grep_search, semantic_search, read_file]
+  must_contain: ["0.17"]
+
+- id: low_stock_method
+  question: "Which method lists products that are low on stock, and in which class?"
+  expect_tool_any: [semantic_search, grep_search, read_file]
+  must_contain: ["low_stock", "Inventory"]
+
+- id: remove_too_many
+  question: "What happens if you try to remove more units than are in stock?"
+  expect_tool_any: [semantic_search, grep_search, read_file]
+  must_contain: ["OutOfStockError"]
+
+- id: run_failing_test
+  question: "Run the test suite for this repository and tell me which test currently fails."
+  expect_tool_any: [run_command]
+  must_contain: ["test_apply_discount"]
