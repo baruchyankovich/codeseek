@@ -92,6 +92,7 @@ def run_agent(
             tools=TOOLS,
             temperature=settings.temperature,
         )
+        trace.llm_turns += 1
         trace.usage.add(getattr(response, "usage", None))
         msg = response.choices[0].message
         messages.append(_assistant_to_dict(msg))

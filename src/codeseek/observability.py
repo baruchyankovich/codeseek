@@ -90,6 +90,7 @@ class Trace:
     usage: TokenUsage = field(default_factory=TokenUsage)
     steps: list[StepRecord] = field(default_factory=list)
     tool_calls: int = 0
+    llm_turns: int = 0
     started_at: float = field(default_factory=time.perf_counter)
     ended_at: float | None = None
 
@@ -108,8 +109,12 @@ class Trace:
 
     @property
     def num_steps(self) -> int:
-        """Number of LLM turns (the challenge's 'steps' metric)."""
-        return self.usage.llm_calls
+        """Number of LLM turns (the challenge's 'steps' metric).
+
+        Counted directly in the loop, so it stays correct even if a provider omits
+        the ``usage`` object on a response.
+        """
+        return self.llm_turns
 
     def as_dict(self) -> dict[str, Any]:
         return {
