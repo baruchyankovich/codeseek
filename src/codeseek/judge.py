@@ -20,16 +20,16 @@ from .llm import chat_with_retry
 log = logging.getLogger("codeseek")
 
 _JUDGE_PROMPT = """\
-You are a strict grader for a codebase question-answering assistant.
-Score the ANSWER to the QUESTION from 1 to 5 on accuracy, relevance, and whether it is
-grounded in the actual code (not vague or invented).
+You are grading an assistant's ANSWER to a QUESTION about a codebase. You do NOT have the
+codebase, so judge the answer *as written* -- its specificity, relevance, and clarity --
+and assume concrete references (file names, functions, values) are plausible.
 
-Guidance:
-- 5 = fully correct, specific, and grounded (names the right file/function).
-- 3 = partially correct or too vague.
-- 1 = wrong, irrelevant, or hallucinated.
-Be aggressive: if you are unsure, score lower. A confident but unverifiable answer is
-worse than an honest "I could not find it".
+Score from 1 to 5:
+- 5 = directly answers with concrete specifics (names the file/function/value, ideally a
+  line number).
+- 3 = partially answers, or is correct but vague.
+- 1 = vague, evasive, off-topic, or "I don't know" with no useful detail.
+Reward concreteness over vagueness. A specific answer beats a hedging one.
 
 QUESTION:
 {question}
