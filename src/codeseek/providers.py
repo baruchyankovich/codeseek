@@ -34,7 +34,7 @@ PROVIDERS: dict[str, Provider] = {
     "gemini": Provider(
         name="gemini",
         base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
-        default_model="gemini-2.0-flash",
+        default_model="gemini-flash-latest",
         key_var="GEMINI_API_KEY",
         signup_url="https://aistudio.google.com",
     ),

@@ -39,7 +39,21 @@ class AgentResult:
 
 
 def _assistant_to_dict(msg: Any) -> dict[str, Any]:
-    """Normalize an assistant message (real SDK object or test stub) into a re-sendable dict."""
+    """Normalize an assistant message (real SDK object or test stub) into a re-sendable dict.
+
+    Real SDK messages are round-tripped via ``model_dump`` so provider-specific fields
+    survive -- notably Gemini 3's ``tool_calls[].extra_content.google.thought_signature``,
+    which the API *requires* echoed back on later turns or it rejects the request.
+    """
+    dump = getattr(msg, "model_dump", None)
+    if callable(dump):
+        data = dump(exclude_none=True)
+        data.setdefault("role", "assistant")
+        if not data.get("tool_calls"):
+            data.setdefault("content", "")
+        return data
+
+    # Test stubs (plain dataclasses) have no model_dump -- reconstruct by hand.
     tool_calls = getattr(msg, "tool_calls", None)
     if not tool_calls:
         return {"role": "assistant", "content": msg.content or ""}
