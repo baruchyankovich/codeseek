@@ -15,7 +15,8 @@ line here is loaded into context on each session.
 
 ## Layout
 - `src/codeseek/loop.py` — the agent loop (the core; ~40 lines).
-- `src/codeseek/tools/` — the 5 tools + JSON schemas + dispatcher.
+- `src/codeseek/tools/` — the 6 tools + JSON schemas + dispatcher (run_command is
+  read-only; run_tests runs a fixed operator command).
 - `src/codeseek/indexer.py` — the incremental, persistent semantic index.
 - `src/codeseek/{config,providers,llm}.py` — provider-agnostic LLM plumbing.
 - `evals/` — behavior-based eval harness. `sample_repo/` — the default target codebase.

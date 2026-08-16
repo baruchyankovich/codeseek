@@ -108,7 +108,8 @@ uv run python main.py --workspace /path/to/repo --task "how does routing work?"
 ```
 
 Useful flags: `--verbose` (show every step), `--no-rag` (grep only), `--yes` (auto-approve
-`run_command`), `--provider` / `--model` (override `.env`).
+`run_command`/`run_tests` — safe now that both are read-only / fixed-command),
+`--provider` / `--model` (override `.env`).
 
 ---
 
@@ -124,7 +125,8 @@ reason a model picks wrong).
 | `read_file` | Reads a file / line range, **sandboxed** to the workspace | reads real files |
 | `grep_search` | Exact string/regex → `file:line` + context | scans real files |
 | `semantic_search` | Concept search via the vector index → pointers | real embeddings (RAG) |
-| `run_command` | Safe, read-only shell (e.g. `pytest`) — **allowlisted + human-approved** | runs real commands |
+| `run_command` | **Read-only** shell inspection (`git log`, `git diff`, `wc`) — allowlist blocks code exec & writes; human-approved | reads via shell |
+| `run_tests` | Runs the project's **fixed**, operator-set test command (the model can't choose it); human-approved | runs the test suite |
 
 ---
 
@@ -146,17 +148,17 @@ Sources consulted: store/pricing.py
 Run metrics: 3 LLM steps · 2 tool calls · 5,171 tokens · $0.00 · 3.02s
 ```
 
-### 2) A tool call that runs code (`run_command` + HITL)
+### 2) A tool call that runs code (`run_tests` + HITL)
 ```
-$ uv run python main.py --yes --verbose --task "Run the test suite and tell me which test currently fails."
+$ uv run python main.py --yes --verbose --task "Run the test suite and tell me which test currently fails, and why."
 
-step 1 -> run_command(command='pytest')            # human-approved (--yes)
-step 2 -> run_command(command='python -m pytest')
-step 3 -> read_file(file_path='tests/test_pricing.py', end_line=30)
+step 1 -> run_tests()                              # fixed command, human-approved (--yes)
+step 2 -> read_file(file_path='tests/test_pricing.py', start_line=1, end_line=40)
+step 3 -> read_file(file_path='store/pricing.py')
 
-Answer: test_apply_discount (tests/test_pricing.py:22-26) fails. apply_discount() returns the
-discount *amount* (20) instead of the price after discount (80); it should `return price - discount`.
-Run metrics: 4 LLM steps · 3 tool calls · 7,657 tokens · $0.00 · 4.99s
+Answer: test_apply_discount (tests/test_pricing.py:22) fails. apply_discount() in store/pricing.py
+returns the discount *amount* instead of the price after discount; it should `return price - discount`.
+Run metrics: 4 LLM steps · 3 tool calls · 7,882 tokens · $0.00 · 4.60s
 ```
 
 ### 3) Exact lookup (grep → read)
@@ -198,14 +200,14 @@ uv run python evals/run_evals.py --no-judge # skip the judge (cheaper/faster)
 |---|---|
 | Eval cases passed | **6 / 6** |
 | Pass rate by assertion | contains **8/8** · tool_any **6/6** · judge **2/2** |
-| Avg steps / task | 3.3 |
-| Avg tokens / task | 5,941 |
-| Median latency / task | ~2.8s* |
-| Judge overhead | 683 tokens |
+| Avg steps / task | 3.0 |
+| Avg tokens / task | 5,444 |
+| Median latency / task | ~2.7s* |
+| Judge overhead | 771 tokens |
 | Provider / model | gemini / gemini-flash-lite-latest |
 
-<sub>*Five of six cases ran in 2.2–4.5s; one case hit a free-tier rate-limit pause (~75s) that the
-backoff rode out and still passed, pulling the raw mean to 15.2s. This is the free-tier reality the
+<sub>*Five of six cases ran in 2.5–3.5s; one case hit a free-tier rate-limit pause (~53s) that the
+backoff rode out and still passed, pulling the raw mean to 11.2s. This is the free-tier reality the
 challenge talks about — the engineering answer (retry with the server's advertised delay) is in
 [`llm.py`](src/codeseek/llm.py).</sub>
 
@@ -241,7 +243,7 @@ means by "how agents fail in reality":
 | Prompt injection ("ignore instructions…") | input **guardrail** screen (HE + EN) |
 | A tool crashing the whole run | tools **return error strings**, never raise into the loop |
 | Escaping the workspace (`../../etc/passwd`) | `read_file` is **path-sandboxed** (impossible, not discouraged) |
-| Dangerous shell commands | `run_command` **allowlist** + **human-in-the-loop** approval |
+| Dangerous shell commands / code exec | `run_command` allowlist is **strictly read-only** (no `python`/`pip`/`find -delete`/`sort -o`); running tests is a **separate `run_tests` tool with a fixed command** the model can't compose; both human-approved |
 
 ---
 
