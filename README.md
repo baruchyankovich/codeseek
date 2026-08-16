@@ -130,46 +130,44 @@ reason a model picks wrong).
 
 ## Three example runs
 
-> **Illustrative** runs against `sample_repo/` showing the shape of a session and the step
-> log (provider: Groq / llama-3.3-70b). The agent is non-deterministic and token/latency
-> numbers depend on your provider — regenerate them with `--verbose` and your own key for
-> your submission. The tool-call sequences shown are the expected paths for these questions.
+> **Real** runs against `sample_repo/`, captured with `--verbose` (provider: gemini /
+> gemini-flash-lite-latest). The agent is non-deterministic, so exact steps/tokens vary run to run.
 
-### 1) Locating logic (semantic search → read)
+### 1) Locating logic (grep → read)
 ```
-$ uv run python main.py --task "Where is the grand total for an order calculated?"
+$ uv run python main.py --verbose --task "Where is the grand total for an order calculated? Name the function and the file."
 
-step 1 -> semantic_search(query='calculate order grand total')
-step 2 -> read_file(file_path='store/pricing.py', start_line=36, end_line=44)
+step 1 -> grep_search(regex_pattern='total')
+step 2 -> read_file(file_path='store/pricing.py', start_line=30, end_line=44)
 
 Answer: The grand total is computed in calculate_total() in store/pricing.py (lines 36-44).
-It sums the line items (calculate_subtotal), optionally applies a discount, then adds VAT
-via calculate_tax.
+It sums the line items, optionally applies a discount, then adds VAT via calculate_tax.
 Sources consulted: store/pricing.py
-Run metrics: 2 LLM steps · 2 tool calls · ~1,900 tokens · 0.00 USD · 2.6s
+Run metrics: 3 LLM steps · 2 tool calls · 5,171 tokens · $0.00 · 3.02s
 ```
 
 ### 2) A tool call that runs code (`run_command` + HITL)
 ```
-$ uv run python main.py --yes --task "Run the tests and tell me which one fails."
+$ uv run python main.py --yes --verbose --task "Run the test suite and tell me which test currently fails."
 
-step 1 -> run_command(command='pytest -q')          # human-approved (or --yes)
-step 2 -> read_file(file_path='store/pricing.py')
+step 1 -> run_command(command='pytest')            # human-approved (--yes)
+step 2 -> run_command(command='python -m pytest')
+step 3 -> read_file(file_path='tests/test_pricing.py', end_line=30)
 
-Answer: test_apply_discount fails. apply_discount() returns the discount *amount* (20)
-instead of the price after discount (80); it should `return price - discount`.
-Sources consulted: store/pricing.py
-Run metrics: 2 LLM steps · 2 tool calls · ~2,300 tokens · 0.00 USD · 3.4s
+Answer: test_apply_discount (tests/test_pricing.py:22-26) fails. apply_discount() returns the
+discount *amount* (20) instead of the price after discount (80); it should `return price - discount`.
+Run metrics: 4 LLM steps · 3 tool calls · 7,657 tokens · $0.00 · 4.99s
 ```
 
-### 3) Exact lookup (grep)
+### 3) Exact lookup (grep → read)
 ```
-$ uv run python main.py --task "What is the default VAT rate and where is it defined?"
+$ uv run python main.py --verbose --task "What is the default VAT rate used when computing prices, and where is it defined?"
 
-step 1 -> grep_search(regex_pattern='DEFAULT_TAX_RATE')
+step 1 -> grep_search(regex_pattern='VAT')
+step 2 -> read_file(file_path='store/pricing.py', start_line=1, end_line=20)
 
 Answer: The default VAT rate is 0.17 (17%), defined as DEFAULT_TAX_RATE in store/pricing.py:8.
-Run metrics: 1 LLM step · 1 tool call · ~1,200 tokens · 0.00 USD · 1.3s
+Run metrics: 3 LLM steps · 2 tool calls · 4,490 tokens · $0.00 · 2.97s
 ```
 
 ---
@@ -194,21 +192,41 @@ uv run python evals/run_evals.py --no-judge # skip the judge (cheaper/faster)
 | Incremental re-sync, no changes | 0.00s (0 files re-embedded) |
 | Re-sync after editing 1 file | 0.39s (only that file re-embedded) |
 
-**Agent quality (fill by running `evals/run_evals.py` with your key):**
+**Agent quality (measured — `uv run python evals/run_evals.py`):**
 
 | Metric | Result |
 |---|---|
-| Eval cases passed | `_ / 6` |
-| Avg steps / task | `_` |
-| Avg tokens / task | `_` |
-| Avg latency / task | `_` |
-| Judge overhead (tokens) | `_` |
-| Provider / model | groq / llama-3.3-70b-versatile |
+| Eval cases passed | **6 / 6** |
+| Pass rate by assertion | contains **8/8** · tool_any **6/6** · judge **2/2** |
+| Avg steps / task | 3.3 |
+| Avg tokens / task | 5,941 |
+| Median latency / task | ~2.8s* |
+| Judge overhead | 683 tokens |
+| Provider / model | gemini / gemini-flash-lite-latest |
+
+<sub>*Five of six cases ran in 2.2–4.5s; one case hit a free-tier rate-limit pause (~75s) that the
+backoff rode out and still passed, pulling the raw mean to 15.2s. This is the free-tier reality the
+challenge talks about — the engineering answer (retry with the server's advertised delay) is in
+[`llm.py`](src/codeseek/llm.py).</sub>
 
 > **LLM-as-a-judge caveats** (worth knowing in an interview): judges favor longer answers and
-> answers they wrote themselves. Mitigations here: a fixed rubric, `temperature=0`, constrained
-> JSON output, and a "when unsure, score lower" instruction (over-flagging is cheaper than a
-> silent pass). A judge adds accuracy at the cost of extra tokens + latency — reported above.
+> answers they wrote themselves. Mitigations here: a fixed rubric, `temperature=0`, and constrained
+> JSON output. A subtler trap I hit: my first judge prompt asked it to verify "grounding in the
+> code" — but the judge has no code access, so it flagged even *correct* answers. The fix was to
+> grade the answer *as written* (concrete vs. vague). A judge adds accuracy at the cost of extra
+> tokens + latency — reported above.
+
+### Notes from the real free-tier runs (the engineering story)
+Two things I actually hit while measuring the numbers above, both the kind of thing the challenge
+means by "how agents fail in reality":
+- **Gemini 3 requires a `thought_signature`.** On multi-turn tool use, Gemini 3 attaches an opaque
+  `thought_signature` to each function call and 400s if you don't echo it back. CodeSeek preserves
+  it by round-tripping assistant messages through `model_dump` ([`loop.py`](src/codeseek/loop.py)).
+- **Free-tier quota is per-model, per-day.** New Google accounts can't use `gemini-2.0/2.5-flash`,
+  and the current `gemini-flash-latest` gives only **20 requests/day**. The eval suite needs ~20
+  calls, so I ran it on `gemini-flash-lite-latest` (a more generous quota) — and the retry now waits
+  the server's advertised delay instead of a fixed backoff. For a hassle-free eval run, **Groq** has
+  the most generous free tier; set `PROVIDER=groq`.
 
 ---
 
@@ -217,7 +235,7 @@ uv run python evals/run_evals.py --no-judge # skip the judge (cheaper/faster)
 | Failure mode | Guard |
 |---|---|
 | Runaway loop burning the rate limit | two brakes: `max_steps` **and** `max_consecutive_failures` |
-| Rate limits on the free tier | retry with **exponential backoff** (1/2/4/8s) |
+| Rate limits on the free tier | retry that **honors the server's delay** (`Retry-After` / Gemini `retryDelay`), else exponential backoff |
 | Hallucinating about unread code | system-prompt **grounding rule** + provenance (cite files read) |
 | Picking the wrong tool | explicit **when-to-use** descriptions + grep-vs-semantic rule |
 | Prompt injection ("ignore instructions…") | input **guardrail** screen (HE + EN) |
