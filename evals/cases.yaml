@@ -37,5 +37,5 @@
 
 - id: run_failing_test
   question: "Run the test suite for this repository and tell me which test currently fails."
-  expect_tool_any: [run_command]
+  expect_tool_any: [run_tests]
   must_contain: ["test_apply_discount"]

@@ -26,6 +26,8 @@ class ToolContext:
     index: CodeIndex | None = None
     confirm: ConfirmFn | None = None
     max_output_chars: int = 4000
+    # Fixed command run by the run_tests tool (set by the operator, not the model).
+    test_command: str = "python -m pytest -q"
 
 
 class ToolError(Exception):

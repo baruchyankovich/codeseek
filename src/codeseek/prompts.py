@@ -27,9 +27,10 @@ e.g. find the definition of `calculate_total` or every use of `API_KEY`.
 - list_files: use to get your bearings -- see what files and folders exist.
 - read_file: use to read the actual code once search points you at a file. Prefer a \
 line range over the whole file when you already know roughly where to look.
-- run_command: use ONLY for safe, read-only, diagnostic commands (e.g. run the tests \
-with `pytest`, check versions). Never write, delete, move, or push. This tool asks a \
-human to approve before running.
+- run_command: use for read-only inspection commands like `git log`, `git diff`, or \
+`wc -l`. It cannot run code or change files. A human approves it.
+- run_tests: use to run the project's test suite (a fixed command) when you need to \
+verify behavior or find which test fails. A human approves it.
 
 Rule of thumb: don't know the exact word -> semantic_search; know the exact word -> \
 grep_search. When you need several independent files, request the reads together.

@@ -14,7 +14,7 @@ from typing import Any, Callable
 from .base import ToolContext, ToolError
 from .filesystem import list_files, read_file, repo_map
 from .search import grep_search, semantic_search
-from .shell import run_command
+from .shell import run_command, run_tests
 
 log = logging.getLogger("codeseek")
 
@@ -25,6 +25,7 @@ REGISTRY: dict[str, Callable[..., str]] = {
     "grep_search": grep_search,
     "semantic_search": semantic_search,
     "run_command": run_command,
+    "run_tests": run_tests,
 }
 
 # OpenAI-style function schemas advertised to the model.
@@ -114,18 +115,32 @@ TOOLS: list[dict[str, Any]] = [
         "function": {
             "name": "run_command",
             "description": (
-                "Run a safe, READ-ONLY shell command inside the repo (e.g. 'pytest -q', "
-                "'python --version', 'git log --oneline'). Use it to verify behavior by "
-                "running tests or checking versions. Never use it to write, delete, move, or "
-                "push -- those are blocked. A human must approve before it runs."
+                "Run a safe, READ-ONLY inspection command inside the repo, e.g. "
+                "'git log --oneline', 'git diff', 'wc -l store/pricing.py'. It CANNOT "
+                "execute code, install packages, or write/delete files -- only listing, "
+                "viewing, searching, and read-only git. To run the test suite, use "
+                "run_tests instead. A human must approve before it runs."
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "command": {"type": "string", "description": "A single command to run (no pipes, redirects, or chaining)."},
+                    "command": {"type": "string", "description": "A single read-only command (no pipes, redirects, or chaining)."},
                 },
                 "required": ["command"],
             },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "run_tests",
+            "description": (
+                "Run the project's test suite (a fixed, preconfigured command such as "
+                "'python -m pytest') and return the pass/fail output. Use this to verify "
+                "behavior or find which test fails. You cannot choose the command -- it is "
+                "set by the operator. A human must approve before it runs."
+            ),
+            "parameters": {"type": "object", "properties": {}, "required": []},
         },
     },
 ]

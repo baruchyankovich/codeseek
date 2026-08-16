@@ -54,6 +54,8 @@ class Settings:
     temperature: float
     request_timeout: float
     enable_rag: bool
+    # Fixed command the `run_tests` tool runs. Operator-controlled (env), never model-chosen.
+    test_command: str
 
     @property
     def provider_name(self) -> str:
@@ -111,4 +113,5 @@ def load_settings(
         temperature=_get_float("TEMPERATURE", 0.0),
         request_timeout=_get_float("REQUEST_TIMEOUT", 60.0),
         enable_rag=enable_rag,
+        test_command=os.environ.get("TEST_COMMAND", "").strip() or "python -m pytest -q",
     )

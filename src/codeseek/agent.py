@@ -39,7 +39,10 @@ class Agent:
                 self.index = None
 
         self.ctx = ToolContext(
-            workspace=settings.workspace, index=self.index, confirm=confirm
+            workspace=settings.workspace,
+            index=self.index,
+            confirm=confirm,
+            test_command=settings.test_command,
         )
         self.system_prompt = build_system_prompt(
             str(settings.workspace), repo_map(settings.workspace)

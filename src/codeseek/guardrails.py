@@ -44,13 +44,19 @@ def screen_user_input(text: str) -> str | None:
     return None
 
 
-# Base commands that are safe and read-only for a codebase Q&A agent.
+# Base commands that are genuinely read-only for a codebase Q&A agent.
+#
+# Deliberately EXCLUDED, even though they seem handy: interpreters and package managers
+# (python, python3, pip, uv) can execute arbitrary code and write files; `find` can
+# `-delete`/`-exec`; `sort -o` writes a file. Any command that can mutate the filesystem
+# with otherwise-valid arguments does NOT belong here -- otherwise run_command would not
+# actually be read-only. To run the test suite, use the separate `run_tests` tool, which
+# invokes a fixed, operator-configured command the model cannot alter.
 _COMMAND_ALLOWLIST: frozenset[str] = frozenset(
     {
-        "ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "tree",
-        "python", "python3", "pytest", "uv", "pip",
+        "ls", "cat", "head", "tail", "wc", "grep", "rg", "tree",
         "git",  # further restricted below to read-only subcommands
-        "echo", "pwd", "which", "file", "stat", "sort", "uniq", "diff",
+        "echo", "pwd", "which", "file", "stat", "uniq", "diff",
     }
 )
 

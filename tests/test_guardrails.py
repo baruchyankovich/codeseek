@@ -25,7 +25,7 @@ def test_benign_input_passes():
 
 @pytest.mark.parametrize(
     "command",
-    ["pytest -q", "ls store", "git status", "python --version", "grep -r def ."],
+    ["ls store", "git status", "git log --oneline", "grep -r def .", "wc -l store/pricing.py"],
 )
 def test_safe_commands_allowed(command):
     allowed, _ = is_command_allowed(command)
@@ -41,6 +41,14 @@ def test_safe_commands_allowed(command):
         "git push --force",
         "echo hi > /etc/hosts",
         "python -c 'x'; rm y",
+        # These have valid args and no shell metacharacters, so only the allowlist stops
+        # them -- they must NOT be treated as read-only.
+        "python wipe.py",
+        "python3 -c pass",
+        "pip install requests",
+        "uv add evil",
+        "find . -delete",
+        "sort -o out.txt in.txt",
     ],
 )
 def test_dangerous_commands_blocked(command):
